@@ -1,0 +1,15 @@
+/target
+/dist
+*.kdbx
+*.key
+*.recovery
+*.stage-*
+*.bak-*.kdbx
+*.hardware.json
+.DS_Store
+
+# Font binary files are provided at build time, never distributed in source ZIP
+/assets/fonts/*.ttf
+/assets/fonts/*.otf
+
+/.fontbuild-venv

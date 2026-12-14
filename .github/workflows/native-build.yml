@@ -1,0 +1,332 @@
+# Portable native builds. Compile AND test each CPU slice on its native runner.
+# The sole Linux distribution artifact combines both slices into ONE .deb.
+# A source workflow is not a substitute for executing the jobs and auditing cryptography.
+name: Nexyra Passw native releases (one Linux fat DEB, Windows, macOS Apple Silicon)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  resolve-lock:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve and lock Rust crate dependencies
+        run: |
+          rustup toolchain install stable --profile minimal
+          if [ ! -f Cargo.lock ]; then cargo +stable generate-lockfile; fi
+          cargo +stable metadata --format-version 1 --locked --no-deps > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+
+  linux:
+    name: Build Linux native binary slice ${{ matrix.arch }}
+    needs: resolve-lock
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-22.04, arch: amd64}
+          - {runner: ubuntu-22.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-cargo-lock
+          path: .
+      - name: Native TPM 2.0 and GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config dpkg-dev binutils python3-venv python3-pip \
+            libtss2-dev libwayland-dev libxkbcommon-dev libx11-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libssl-dev libgl1-mesa-dev
+      - name: Native binary compile, tests and ABI manifest
+        run: |
+          rustup toolchain install stable --profile minimal
+          bash scripts/build-linux.sh --skip-bootstrap
+          test "$(cat dist/linux-bin/${{ matrix.arch }}/ARCHITECTURE)" = '${{ matrix.arch }}'
+          ls -lah "dist/linux-bin/${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-linux-bin-${{ matrix.arch }}
+          path: dist/linux-bin/${{ matrix.arch }}/
+          if-no-files-found: error
+
+  linux-universal-package:
+    name: Assemble ONE Debian package containing AMD64 and ARM64
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-linux-bin-amd64
+          path: dist/linux-bin/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-linux-bin-arm64
+          path: dist/linux-bin/arm64
+      - name: Verify ELF slices and package fat installer
+        run: |
+          set -euo pipefail
+          python3 -m venv .fontbuild-venv
+          .fontbuild-venv/bin/python -m pip install 'fonttools>=4.50,<5'
+          .fontbuild-venv/bin/python scripts/prepare-fonts.py
+          bash scripts/package-universal-linux.sh
+          deb=dist/nexyra-passw_0.5.2_all.deb
+          test -s "$deb"
+          test "$(dpkg-deb --field "$deb" Architecture)" = all
+          dpkg-deb --contents "$deb" | grep -q '/usr/lib/nexyra-passw/amd64/nexyra-passw$'
+          dpkg-deb --contents "$deb" | grep -q '/usr/lib/nexyra-passw/arm64/nexyra-passw$'
+          dpkg-deb --field "$deb" Depends
+          bash scripts/verify-universal-linux.sh "$deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-linux-universal-deb
+          path: dist/nexyra-passw_0.5.2_all.deb
+          if-no-files-found: error
+
+  linux-install-compat:
+    name: Install universal .deb on ${{ matrix.arch }} / ${{ matrix.distro }}
+    needs: linux-universal-package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, distro: 'ubuntu:22.04'}
+          - {runner: ubuntu-24.04, arch: amd64, distro: 'ubuntu:24.04'}
+          - {runner: ubuntu-24.04, arch: amd64, distro: 'debian:12'}
+          - {runner: ubuntu-24.04, arch: amd64, distro: 'debian:13'}
+          - {runner: ubuntu-24.04-arm, arch: arm64, distro: 'ubuntu:22.04'}
+          - {runner: ubuntu-24.04-arm, arch: arm64, distro: 'ubuntu:24.04'}
+          - {runner: ubuntu-24.04-arm, arch: arm64, distro: 'debian:12'}
+          - {runner: ubuntu-24.04-arm, arch: arm64, distro: 'debian:13'}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-linux-universal-deb
+          path: installers
+      - name: Install on fresh OS and invoke native CLI dispatcher
+        env:
+          TEST_DISTRO: ${{ matrix.distro }}
+          TEST_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          docker run --rm -e TEST_ARCH -v "$PWD/installers:/packages:ro" "$TEST_DISTRO" bash -euc '
+            test "$(dpkg --print-architecture)" = "$TEST_ARCH"
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y /packages/nexyra-passw_0.5.2_all.deb
+            test -x /usr/bin/passw && test -x /usr/bin/nexyra-passw
+            /usr/bin/passw --help >/dev/null
+          '
+
+  windows-build:
+    name: Windows ${{ matrix.arch }} native binaries
+    needs: resolve-lock
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, arch: x64}
+          - {runner: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      RUSTFLAGS: "-C target-cpu=generic -C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-cargo-lock
+          path: .
+      - name: Build, test, and smoke-check CLI on the actual CPU architecture
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          python -m venv .fontbuild-venv
+          .\.fontbuild-venv\Scripts\python.exe -m pip install 'fonttools>=4.50,<5'
+          .\.fontbuild-venv\Scripts\python.exe scripts/prepare-fonts.py
+          cargo +stable check --all-targets --locked
+          cargo +stable test --all-targets --locked
+          cargo +stable build --release --bins --locked
+          if (!(Test-Path 'target/release/nexyra-passw.exe')) { throw 'Missing desktop application' }
+          if (!(Test-Path 'target/release/passw.exe')) { throw 'Missing CLI' }
+          & 'target/release/passw.exe' --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'CLI smoke test failed' }
+          Get-FileHash target/release/passw.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-bin-${{ matrix.arch }}
+          path: |
+            target/release/nexyra-passw.exe
+            target/release/passw.exe
+          if-no-files-found: error
+
+  windows-package:
+    name: Windows x64 and ARM64 offline setup executables
+    needs: windows-build
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: win-bin-x64
+          path: win-binaries/x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: win-bin-arm64
+          path: win-binaries/arm64
+      - name: Install NSIS setup builder (packaging only)
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+      - name: Create OS-architecture-specific offline installers
+        shell: pwsh
+        run: |
+          New-Item -Type Directory -Force dist | Out-Null
+          $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (!(Test-Path $nsis)) { throw 'NSIS not installed' }
+          python -m venv .fontbuild-venv
+          .\.fontbuild-venv\Scripts\python.exe -m pip install 'fonttools>=4.50,<5'
+          .\.fontbuild-venv\Scripts\python.exe scripts/prepare-fonts.py
+          foreach ($arch in @('x64', 'arm64')) {
+            $gui = "win-binaries/$arch/nexyra-passw.exe"
+            $cli = "win-binaries/$arch/passw.exe"
+            if (!(Test-Path $gui) -or !(Test-Path $cli)) { throw "Missing native $arch binaries" }
+            & $nsis '/DVERSION=0.5.2' "/DARCH=$arch" "/DBINDIR=win-binaries\$arch" 'packaging\windows\nexyra-passw.nsi'
+            if ($LASTEXITCODE -ne 0) { throw "NSIS packaging failed: $arch" }
+            $installer = "dist/nexyra-passw-0.5.2-windows-$arch-setup.exe"
+            if (!(Test-Path $installer)) { throw "Missing $arch setup executable" }
+            Get-FileHash $installer -Algorithm SHA256
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-windows-installers
+          path: dist/*.exe
+          if-no-files-found: error
+
+  macos-build:
+    name: macOS Apple Silicon M1+ — native Rust binaries
+    needs: resolve-lock
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      RUSTFLAGS: "-C target-cpu=generic"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-cargo-lock
+          path: .
+      - name: Compile and test ONLY ARM64 (no Intel or Rosetta)
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64 || { echo 'An Apple Silicon native runner is required.' >&2; exit 1; }
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-apple-darwin
+          python3 -m venv .fontbuild-venv
+          .fontbuild-venv/bin/python -m pip install 'fonttools>=4.50,<5'
+          .fontbuild-venv/bin/python scripts/prepare-fonts.py
+          cargo +stable check --all-targets --target aarch64-apple-darwin --locked
+          cargo +stable test --all-targets --target aarch64-apple-darwin --locked
+          cargo +stable build --release --bins --target aarch64-apple-darwin --locked
+          for bin in nexyra-passw passw; do
+            path="target/aarch64-apple-darwin/release/$bin"
+            test -x "$path"
+            test "$(lipo -archs "$path")" = arm64 || { echo "Unexpected architecture: $bin" >&2; exit 1; }
+            shasum -a 256 "$path"
+          done
+          target/aarch64-apple-darwin/release/passw --help >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-macos-apple-silicon-binaries
+          path: |
+            target/aarch64-apple-darwin/release/nexyra-passw
+            target/aarch64-apple-darwin/release/passw
+          if-no-files-found: error
+
+  macos-package:
+    name: macOS Apple Silicon-only DMG
+    needs: macos-build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-macos-apple-silicon-binaries
+          path: mac-binaries/arm64
+      - name: Package M1+ binaries and validate no Intel slice
+        env:
+          MAC_CODESIGN_IDENTITY: ${{ secrets.MAC_CODESIGN_IDENTITY }}
+          MAC_NOTARY_PROFILE: ${{ secrets.MAC_NOTARY_PROFILE }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          mkdir -p target/aarch64-apple-darwin/release
+          cp mac-binaries/arm64/nexyra-passw mac-binaries/arm64/passw target/aarch64-apple-darwin/release/
+          python3 -m venv .fontbuild-venv
+          .fontbuild-venv/bin/python -m pip install 'fonttools>=4.50,<5'
+          .fontbuild-venv/bin/python scripts/prepare-fonts.py
+          bash scripts/package-macos.sh
+          for executable in 'dist/Nexyra Passw Generator.app/Contents/MacOS/'*; do
+            test "$(lipo -archs "$executable")" = arm64 || exit 1
+          done
+          hdiutil verify dist/*.dmg
+          shasum -a 256 dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-macos-apple-silicon-installer
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  bundle:
+    name: Bundle four OS installers (one fat DEB) into one test ZIP
+    needs: [linux-install-compat, windows-package, macos-package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-linux-universal-deb
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-windows-installers
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexyra-macos-apple-silicon-installer
+          path: installers
+      - name: Verify exact installers and create final release ZIP
+        run: |
+          set -euo pipefail
+          for file in \
+            nexyra-passw_0.5.2_all.deb \
+            nexyra-passw-0.5.2-windows-x64-setup.exe \
+            nexyra-passw-0.5.2-windows-arm64-setup.exe \
+            nexyra-passw-0.5.2-macos-apple-silicon.dmg; do
+            test -s "installers/$file" || { echo "Missing $file" >&2; exit 1; }
+          done
+          ( cd installers && sha256sum *.deb *.exe *.dmg > SHA256SUMS.txt )
+          zip -j nexyra-passw-0.5.2-native-installers.zip installers/*
+          unzip -t nexyra-passw-0.5.2-native-installers.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexyra-passw-0.5.2-four-installers-zip
+          path: nexyra-passw-0.5.2-native-installers.zip
+          if-no-files-found: error

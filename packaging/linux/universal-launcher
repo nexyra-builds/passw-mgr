@@ -1,0 +1,19 @@
+#!/bin/sh
+# Identical launcher is installed on AMD64 and ARM64; never runs with sudo.
+set -eu
+arch="$(dpkg --print-architecture 2>/dev/null || true)"
+case "$arch" in
+  amd64|arm64) ;;
+  *) echo "Nexyra Passw requires Debian amd64 or arm64 (detected: $arch)" >&2; exit 126 ;;
+esac
+name="$(basename -- "$0")"
+case "$name" in
+  nexyra-passw|passw) ;;
+  *) echo "Unsupported launcher name: $name" >&2; exit 126 ;;
+esac
+app="/usr/lib/nexyra-passw/$arch/$name"
+if [ ! -x "$app" ]; then
+  echo "Missing $arch Nexyra binary: $app" >&2
+  exit 127
+fi
+exec "$app" "$@"

@@ -1,0 +1,68 @@
+{
+  "checks": [
+    {
+      "check": "Cargo.toml parses",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "rust-toolchain.toml parses",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "CI YAML parses",
+      "result": "PASS",
+      "detail": "bundle,linux,macos,windows"
+    },
+    {
+      "check": "Info.plist plist parses",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "entitlements.plist plist parses",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "package-linux.sh bash syntax",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "package-macos.sh bash syntax",
+      "result": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "Application source is Rust-only",
+      "result": "PASS",
+      "detail": "8 Rust, zero Swift/JS/HTML"
+    },
+    {
+      "check": "Source inventory",
+      "result": "PASS",
+      "detail": "8 Rust files, 1778 source lines"
+    },
+    {
+      "check": "Native installers absent (verified)",
+      "result": "PASS",
+      "detail": "No compiled files represented as installers"
+    },
+    {
+      "check": "Toolchain available",
+      "result": "FAIL",
+      "detail": "Cannot compile or execute Rust tests if FAIL"
+    },
+    {
+      "check": "Lockfile exists",
+      "result": "FAIL",
+      "detail": "Dependency-resolution lockfile cannot be generated without Cargo"
+    }
+  ],
+  "runtime": {
+    "platform": "linux",
+    "python": "3.13.5"
+  }
+}

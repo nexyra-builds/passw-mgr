@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 682 170" role="img" aria-label="Original Nexyra branded wordmark">
+  <defs>
+  <linearGradient id="blueAqua" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#1650FF"/>
+    <stop offset="43%" stop-color="#0D85FF"/>
+    <stop offset="100%" stop-color="#02D2E8"/>
+  </linearGradient>
+<linearGradient id="pro"><stop stop-color="#2381FF"/><stop offset="1" stop-color="#32E0EF"/></linearGradient></defs>
+  <g transform="translate(24 24) scale(1)">
+    <g transform="translate(0 0) scale(0.6009852216748769)">
+      <g transform="translate(-32 -20) scale(1)">
+        <g fill="none" stroke="url(#blueAqua)" stroke-width="19.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 42 202 L 42 89 C 42 47, 69 30, 86 30 C 101 30, 110 35, 124 46 L 234 126"/>
+  <path d="M 108 130 L 221 208 C 239 221, 262 211, 267 191 Q 269 186, 269 176 L 269 33"/>
+</g>
+      </g>
+    </g>
+    <g transform="translate(206 92) scale(0.09 -0.09)" fill="#F9FBFF" fill-rule="evenodd">
+      <path transform="translate(0 0)" d="M607 700V178L187 700H105V0H205V522L625 0H707V700Z"/>
+      <path transform="translate(950 0)" d="M205 87V313H556V398H205V613H599V700H105V0H613V87Z"/>
+      <path transform="translate(1758 0)" d="M660 0 395 362 642 700H533L339 431L143 700H29L276 359L13 0H128L335 289L545 0Z"/>
+      <path transform="translate(2569 0)" d="M651 700H552L327 331L103 700H-4L274 244V0H373V242Z"/>
+      <path transform="translate(3354 0)" d="M682 0 516 235C614 270 670 348 670 456C670 608 560 700 378 700H105V0H205V213H378C393 213 408 214 422 215L573 0ZM375 298H205V613H375C503 613 570 556 570 456C570 356 503 298 375 298Z"/>
+      <path transform="translate(4219 0)" d="M-1 0 L316 700 L415 700 L733 0 H628 L365 598 L102 0 Z"/>
+    </g>
+  </g>
+</svg>

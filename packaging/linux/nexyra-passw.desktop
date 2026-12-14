@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=NEXYRA PASSW GENERATOR
+Comment=Offline local encrypted password vault
+Exec=nexyra-passw
+Icon=nexyra-passw
+Categories=Utility;Security;
+Terminal=false
+StartupNotify=true
+StartupWMClass=nexyra-passw

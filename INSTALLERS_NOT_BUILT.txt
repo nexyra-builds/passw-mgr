@@ -1,0 +1,11 @@
+This ZIP contains source, graphical icon assets and native release workflows only.
+It DOES NOT include compiled/tested installer binaries.
+
+Intended release artifacts after the GitHub Actions pipeline has passed:
+  nexyra-passw_0.5.1_all.deb                            # Linux amd64 + arm64 fat package
+  nexyra-passw-0.5.1-windows-x64-setup.exe               # Windows x64
+  nexyra-passw-0.5.1-windows-arm64-setup.exe             # Windows ARM64
+  nexyra-passw-0.5.1-macos-apple-silicon.dmg             # macOS ARM64 M1 or later only
+
+TPM and Secure Enclave factors are OPT-IN, not required to start an un-enrolled vault.
+This is a development/pre-release application, not an independently audited password manager.

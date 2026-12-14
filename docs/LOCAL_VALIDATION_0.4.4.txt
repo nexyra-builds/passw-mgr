@@ -1,0 +1,14 @@
+OK Bash syntax build-linux.sh
+OK Bash syntax scripts/bootstrap-linux.sh
+OK Bash syntax scripts/build-linux.sh
+OK Bash syntax scripts/doctor-linux.sh
+OK Bash syntax scripts/package-linux.sh
+OK Bash syntax scripts/package-macos.sh
+OK Bash syntax scripts/package-universal-linux.sh
+OK Bash syntax scripts/tpm2-env.sh
+OK Bash syntax scripts/verify-universal-linux.sh
+OK manifest 56 files
+OK archive contains no compiled/test-fixture installer
+CARGO COMPILATION: NOT AVAILABLE in authoring environment.
+TPM, SECURE ENCLAVE, KDBX TESTS, THIRD-PARTY AUDIT: NOT PERFORMED.
+ASSEMBLY SMOKE: PASSED with temporary non-Nexyra ELF fixtures; fixtures and test .deb deleted.
