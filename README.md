@@ -1,6 +1,6 @@
 > **v0.5.2:** Guided first-install wizard, optional OS-authorized Linux TPM access, 20-minute inactivity locking, no key-file-path text boxes or crypto labels in the everyday UI. See [Guided Setup and Device Access](docs/SETUP_WIZARD_DEVICE_ACCESS.md). Hardware availability probes are not hardware-enrollment tests.
 
-# NEXYRA PASSW v0.5.2 — MATTE DARK / HEAVIER TEXT / RECOVERY SETUP FIX
+# Fully air-gapped NEXYRA PASSW MGR
 
 This source ZIP is a direct update from **v0.4.8** and retains the separate Passw vault,
 Rust-only native GUI/CLI, TPM/Secure Enclave code, portable KDBX4 storage and existing
